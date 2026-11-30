@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: n1-lite-\${{ github.ref }}
+  group: n1-lite-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -92,7 +92,7 @@ jobs:
 
       - name: Prepare firmware files and config
         env:
-          ROOT_PASSWORD: \${{ secrets.ROOT_PASSWORD }}
+          ROOT_PASSWORD: ${{ secrets.ROOT_PASSWORD }}
         shell: bash
         run: |
           cd openwrt
@@ -103,7 +103,7 @@ jobs:
             mkdir -p files/etc/uci-defaults
             cat > files/etc/uci-defaults/98-root-password <<EOF
           #!/bin/sh
-          sed -i 's|^root:[^:]*:|root:\${HASH}:|' /etc/shadow
+          sed -i 's|^root:[^:]*:|root:${HASH}:|' /etc/shadow
           exit 0
           EOF
             chmod +x files/etc/uci-defaults/98-root-password
@@ -138,8 +138,8 @@ jobs:
             kmod-veth kmod-br-netfilter \
             kmod-brcmfmac kmod-brcmutil brcmfmac-firmware-43455-sdio \
             wpad-basic-mbedtls luci-i18n-base-zh-cn; do
-            if ! grep -q "^CONFIG_PACKAGE_\${pkg}=y$" .config; then
-              echo "::error::Required package not selected: \${pkg}"
+            if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+              echo "::error::Required package not selected: ${pkg}"
               FAILED=1
             fi
           done
@@ -152,8 +152,8 @@ jobs:
                      tailscaled nikki luci-app-nikki luci-app-passwall \
                      xray-core sing-box luci-app-store luci-app-quickstart \
                      luci-app-istorex luci-app-dockermanager luci-app-eqos; do
-            if grep -qE "^CONFIG_PACKAGE_\${pkg}=[ym]$" .config; then
-              echo "::error::Removed package unexpectedly selected: \${pkg}"
+            if grep -qE "^CONFIG_PACKAGE_${pkg}=[ym]$" .config; then
+              echo "::error::Removed package unexpectedly selected: ${pkg}"
               FAILED=1
             fi
           done
@@ -167,11 +167,11 @@ jobs:
           find dl -size -1024c -delete
 
       - name: Restore build cache
-        if: \${{ !inputs.clean_ccache }}
+        if: ${{ !inputs.clean_ccache }}
         uses: actions/cache@v4
         with:
           path: /workdir/openwrt/.ccache
-          key: n1-lite-\${{ github.sha }}
+          key: n1-lite-${{ github.sha }}
           restore-keys: |
             n1-lite-
 
@@ -237,20 +237,20 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: N1-s905d-lite\${{ env.FILE_DATE }}
-          path: \${{ env.FIRMWARE }}/*
+          name: N1-s905d-lite${{ env.FILE_DATE }}
+          path: ${{ env.FIRMWARE }}/*
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish release
-        if: \${{ success() }}
+        if: ${{ success() }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: n1-lite\${{ env.FILE_DATE }}
-          name: N1 Lite — ImmortalWrt 25.12\${{ env.FILE_DATE }}
+          tag_name: n1-lite${{ env.FILE_DATE }}
+          name: N1 Lite — ImmortalWrt 25.12${{ env.FILE_DATE }}
           files: |
-            \${{ env.FIRMWARE }}/*s905d*.img.gz
-            \${{ env.FIRMWARE }}/*combined-efi*.img.gz
+            ${{ env.FIRMWARE }}/*s905d*.img.gz
+            ${{ env.FIRMWARE }}/*combined-efi*.img.gz
           body: |
             N1 Lite — Phicomm N1 / Amlogic S905D
             - ImmortalWrt 25.12 / Linux 6.12
@@ -261,10 +261,10 @@ jobs:
             - Repacked with ophub N1 bootloader and matching kernel
 
       - name: Upload diagnostic config on failure
-        if: \${{ failure() }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: n1-lite-config-debug\${{ env.FILE_DATE }}
+          name: n1-lite-config-debug${{ env.FILE_DATE }}
           path: |
             openwrt/.config
             openwrt/tmp/.config-package.in
