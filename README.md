@@ -31,7 +31,7 @@
 - 两个上游分别使用独立防火墙区域和 NAT。
 - LAN 可以访问 Office 与 Guest；Office 与 Guest 之间双向禁止转发。
 - IPv6 上游暂时关闭，避免第一版遗漏 IPv6 策略；后续可在确认企业 IPv6 网段及防火墙规则后启用。
-- PBR 软件已集成，初始保持关闭。刷机后在 LuCI 的 PBR 页面填写公司实际 CIDR，并将这些目的网段指向 `wwan_office`。未匹配流量使用 Guest 默认路由。
+- PBR 已启用并预置公司网段策略：`9.0.0.0/8` 指向 `wwan_office`。后续可在 LuCI 的 PBR 页面继续添加其他公司 CIDR；未匹配流量使用 Guest 默认路由。
 - PBR 开启严格策略执行，Office 接口不可用时，匹配的公司网段流量不会回落到 Guest。
 
 ## 802.1X 与 MAC 注册

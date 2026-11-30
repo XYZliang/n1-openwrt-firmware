@@ -1,5 +1,5 @@
 config pbr 'config'
-	option enabled '0'
+	option enabled '1'
 	option fw_mask '00ff0000'
 	option ipv6_enabled '0'
 	option nft_rule_counter '0'
@@ -24,3 +24,9 @@ config pbr 'config'
 	list webui_supported_protocol 'udp'
 	list webui_supported_protocol 'tcp udp'
 	list webui_supported_protocol 'icmp'
+
+config policy
+	option name 'Company Network'
+	option interface 'wwan_office'
+	option dest_addr '9.0.0.0/8'
+	option enabled '1'
