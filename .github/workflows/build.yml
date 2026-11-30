@@ -121,7 +121,7 @@ jobs:
           rm -rf tmp/info tmp/.packageinfo tmp/.config-package.in tmp/.config-target.in
           make defconfig
           echo "===== Selected N1 Lite packages ====="
-          grep -E '^CONFIG_PACKAGE_(luci-theme-argon|mwan3|luci-app-mwan3|luci-app-syncdial|luci-app-ddns|luci-app-upnp|luci-app-ttyd|dockerd|docker|docker-compose|luci-app-dockerman|kmod-brcmfmac|cypress-firmware-43455-sdio|wpad-openssl|kmod-mt7921u|pbr|luci-app-pbr)=' .config || true
+          grep -E '^CONFIG_PACKAGE_(luci-theme-argon|mwan3|luci-app-mwan3|luci-app-syncdial|luci-app-ddns|luci-app-upnp|luci-app-ttyd|dockerd|docker|docker-compose|luci-app-dockerman|kmod-brcmfmac|cypress-firmware-43455-sdio|wireless-regdb|wpad-openssl|kmod-mt7921u|kmod-mt7921-firmware|pbr|luci-app-pbr)=' .config || true
 
       - name: Validate selected packages
         shell: bash
@@ -136,8 +136,8 @@ jobs:
             luci-app-ttyd ttyd \
             dockerd docker docker-compose luci-app-dockerman \
             kmod-veth kmod-br-netfilter \
-            kmod-brcmfmac kmod-brcmutil cypress-firmware-43455-sdio brcmfmac-nvram-43455-sdio \
-            wpad-openssl kmod-mt7921u kmod-mt7921-firmware pbr luci-app-pbr luci-i18n-pbr-zh-cn ca-certificates ca-bundle openssl-util tcpdump iperf3 usbutils luci-i18n-base-zh-cn; do
+            kmod-brcmfmac kmod-brcmutil kmod-cfg80211 kmod-mac80211 cypress-firmware-43455-sdio brcmfmac-nvram-43455-sdio wireless-regdb \
+            kmod-mt76-core kmod-mt76-usb kmod-mt76-connac kmod-mt792x-common kmod-mt792x-usb kmod-mt7921-common kmod-mt7921u kmod-mt7921-firmware kmod-mt7922-firmware wpad-openssl pbr luci-app-pbr luci-i18n-pbr-zh-cn ca-certificates ca-bundle openssl-util tcpdump iperf3 usbutils luci-i18n-base-zh-cn; do
             if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
               echo "::error::Required package not selected: ${pkg}"
               FAILED=1
@@ -161,6 +161,7 @@ jobs:
           test -f files/lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.txt || { echo "::error::N1 BCM43455 board NVRAM missing"; FAILED=1; }
           test -L files/lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.bin || { echo "::error::N1 BCM43455 board firmware symlink missing"; FAILED=1; }
           test -L files/lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.clm_blob || { echo "::error::N1 BCM43455 board CLM symlink missing"; FAILED=1; }
+          test -f files/lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.txt || { echo "::error::N1 BCM43455 board NVRAM missing"; FAILED=1; }
           [ "$FAILED" -eq 0 ]
 
       - name: Download package sources
@@ -214,7 +215,8 @@ jobs:
           for pkg in luci-theme-argon mwan3 luci-app-mwan3 luci-app-syncdial \
                      ddns-scripts luci-app-ddns luci-app-upnp luci-app-ttyd \
                      dockerd docker docker-compose luci-app-dockerman \
-                     kmod-brcmfmac cypress-firmware-43455-sdio brcmfmac-nvram-43455-sdio wpad-openssl kmod-mt7921u kmod-mt7921-firmware pbr luci-app-pbr tcpdump iperf3 usbutils; do
+                     kmod-brcmfmac kmod-brcmutil kmod-cfg80211 kmod-mac80211 cypress-firmware-43455-sdio brcmfmac-nvram-43455-sdio wireless-regdb \
+                     kmod-mt76-core kmod-mt76-usb kmod-mt76-connac kmod-mt792x-common kmod-mt792x-usb kmod-mt7921-common kmod-mt7921u kmod-mt7921-firmware kmod-mt7922-firmware wpad-openssl pbr luci-app-pbr tcpdump iperf3 usbutils; do
             grep -q "^$pkg " "$MANIFEST" || { echo "::error::Package missing from manifest: $pkg"; exit 1; }
           done
           echo "===== Firmware files ====="
@@ -226,6 +228,267 @@ jobs:
           set -euo pipefail
           ROOTFS="$(find "$FIRMWARE" -maxdepth 1 -name '*generic-rootfs.tar.gz' -print -quit)"
           test -n "$ROOTFS" || { echo "::error::armsr rootfs archive not found"; exit 1; }
+          tar -tzf "$ROOTFS" | grep -Eq '(^|/)etc/uci-defaults/99-n1-custom
+          git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-openwrt /tmp/ophub
+          mkdir -p /tmp/ophub/openwrt-armsr
+          cp "$ROOTFS" /tmp/ophub/openwrt-armsr/
+          cd /tmp/ophub
+          sudo ./remake -b s905d -k "$OPENWRT_KVER" -a false -s 384/2048
+          MODULES_ARCHIVE="$(find "/tmp/ophub/make-openwrt/kernel/stable/$OPENWRT_KVER" -maxdepth 1 -name 'modules-*.tar.gz' -print -quit)"
+          test -n "$MODULES_ARCHIVE" || { echo "::error::Ophub kernel module archive missing"; exit 1; }
+          tar -tzf "$MODULES_ARCHIVE" > "$RUNNER_TEMP/ophub-modules.txt"
+          for module in brcmfmac.ko cfg80211.ko mac80211.ko mt7921u.ko; do
+            grep -Eq "(^|/)$module$" "$RUNNER_TEMP/ophub-modules.txt" || { echo "::error::Ophub kernel module missing: $module"; exit 1; }
+          done
+          N1IMG="$(find /tmp/ophub/openwrt/out -type f -name '*s905d*.img.gz' -print -quit)"
+          test -n "$N1IMG" || { echo "::error::ophub remake completed without an N1 image"; exit 1; }
+          cp "$N1IMG" "$FIRMWARE/"
+          echo "N1_IMAGE=$(basename "$N1IMG")" >> "$GITHUB_ENV"
+          ls -lh "$FIRMWARE"
+
+      - name: Validate N1 boot partition
+        shell: bash
+        run: |
+          set -euo pipefail
+          N1IMG="$FIRMWARE/$N1_IMAGE"
+          test -s "$N1IMG"
+          gzip -t "$N1IMG"
+
+          # 只解压 FAT 启动分区，检查 N1 的启动配置和 DTB。
+          BOOT_IMG="$RUNNER_TEMP/n1-boot-validation.img"
+          set +e
+          gzip -dc "$N1IMG" | dd of="$BOOT_IMG" bs=1M skip=4 count=384 status=none
+          PIPE_STATUS=("${PIPESTATUS[@]}")
+          set -e
+          test "${PIPE_STATUS[1]}" -eq 0
+
+          LOOP="$(sudo losetup --find --show "$BOOT_IMG")"
+          BOOT_MNT="$(mktemp -d)"
+          cleanup() {
+            sudo umount "$BOOT_MNT" 2>/dev/null || true
+            sudo losetup -d "$LOOP" 2>/dev/null || true
+            rm -rf "$BOOT_MNT" "$BOOT_IMG"
+          }
+          trap cleanup EXIT
+
+          sudo mount -o ro "$LOOP" "$BOOT_MNT"
+          test -s "$BOOT_MNT/uEnv.txt"
+          grep -q 'meson-gxl-s905d-phicomm-n1.dtb' "$BOOT_MNT/uEnv.txt"
+          test -s "$BOOT_MNT/dtb/amlogic/meson-gxl-s905d-phicomm-n1.dtb"
+          test -s "$BOOT_MNT/zImage"
+          test -s "$BOOT_MNT/uInitrd"
+          echo "N1 boot partition validation passed."
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: N1-s905d-lite${{ env.FILE_DATE }}
+          path: ${{ env.FIRMWARE }}/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: ${{ success() }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: n1-lite${{ env.FILE_DATE }}
+          name: N1 Lite — ImmortalWrt 25.12${{ env.FILE_DATE }}
+          files: |
+            ${{ env.FIRMWARE }}/*s905d*.img.gz
+            ${{ env.FIRMWARE }}/*combined-efi*.img.gz
+          body: |
+            N1 Lite — Phicomm N1 / Amlogic S905D
+            - ImmortalWrt 25.12 / Linux 6.12
+            - mwan3 / PPPoE multi-dial / DDNS / UPnP
+            - Argon theme / Simplified Chinese
+            - Docker / Compose / LuCI Dockerman
+            - N1 BCM43455 SDIO WiFi
+            - Repacked with ophub N1 bootloader and matching kernel
+
+      - name: Upload diagnostic config on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: n1-lite-config-debug${{ env.FILE_DATE }}
+          path: |
+            openwrt/.config
+            openwrt/tmp/.config-package.in
+            openwrt/tmp/.packageinfo
+            openwrt/bin/targets/armsr/armv8/*.manifest
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+ || { echo "::error::N1 first-boot network script missing from rootfs"; exit 1; }
+          tar -tzf "$ROOTFS" | grep -Eq '(^|/)lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.txt
+          git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-openwrt /tmp/ophub
+          mkdir -p /tmp/ophub/openwrt-armsr
+          cp "$ROOTFS" /tmp/ophub/openwrt-armsr/
+          cd /tmp/ophub
+          sudo ./remake -b s905d -k "$OPENWRT_KVER" -a false -s 384/2048
+          N1IMG="$(find /tmp/ophub/openwrt/out -type f -name '*s905d*.img.gz' -print -quit)"
+          test -n "$N1IMG" || { echo "::error::ophub remake completed without an N1 image"; exit 1; }
+          cp "$N1IMG" "$FIRMWARE/"
+          echo "N1_IMAGE=$(basename "$N1IMG")" >> "$GITHUB_ENV"
+          ls -lh "$FIRMWARE"
+
+      - name: Validate N1 boot partition
+        shell: bash
+        run: |
+          set -euo pipefail
+          N1IMG="$FIRMWARE/$N1_IMAGE"
+          test -s "$N1IMG"
+          gzip -t "$N1IMG"
+
+          # 只解压 FAT 启动分区，检查 N1 的启动配置和 DTB。
+          BOOT_IMG="$RUNNER_TEMP/n1-boot-validation.img"
+          set +e
+          gzip -dc "$N1IMG" | dd of="$BOOT_IMG" bs=1M skip=4 count=384 status=none
+          PIPE_STATUS=("${PIPESTATUS[@]}")
+          set -e
+          test "${PIPE_STATUS[1]}" -eq 0
+
+          LOOP="$(sudo losetup --find --show "$BOOT_IMG")"
+          BOOT_MNT="$(mktemp -d)"
+          cleanup() {
+            sudo umount "$BOOT_MNT" 2>/dev/null || true
+            sudo losetup -d "$LOOP" 2>/dev/null || true
+            rm -rf "$BOOT_MNT" "$BOOT_IMG"
+          }
+          trap cleanup EXIT
+
+          sudo mount -o ro "$LOOP" "$BOOT_MNT"
+          test -s "$BOOT_MNT/uEnv.txt"
+          grep -q 'meson-gxl-s905d-phicomm-n1.dtb' "$BOOT_MNT/uEnv.txt"
+          test -s "$BOOT_MNT/dtb/amlogic/meson-gxl-s905d-phicomm-n1.dtb"
+          test -s "$BOOT_MNT/zImage"
+          test -s "$BOOT_MNT/uInitrd"
+          echo "N1 boot partition validation passed."
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: N1-s905d-lite${{ env.FILE_DATE }}
+          path: ${{ env.FIRMWARE }}/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: ${{ success() }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: n1-lite${{ env.FILE_DATE }}
+          name: N1 Lite — ImmortalWrt 25.12${{ env.FILE_DATE }}
+          files: |
+            ${{ env.FIRMWARE }}/*s905d*.img.gz
+            ${{ env.FIRMWARE }}/*combined-efi*.img.gz
+          body: |
+            N1 Lite — Phicomm N1 / Amlogic S905D
+            - ImmortalWrt 25.12 / Linux 6.12
+            - mwan3 / PPPoE multi-dial / DDNS / UPnP
+            - Argon theme / Simplified Chinese
+            - Docker / Compose / LuCI Dockerman
+            - N1 BCM43455 SDIO WiFi
+            - Repacked with ophub N1 bootloader and matching kernel
+
+      - name: Upload diagnostic config on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: n1-lite-config-debug${{ env.FILE_DATE }}
+          path: |
+            openwrt/.config
+            openwrt/tmp/.config-package.in
+            openwrt/tmp/.packageinfo
+            openwrt/bin/targets/armsr/armv8/*.manifest
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+ || { echo "::error::N1 BCM43455 NVRAM missing from rootfs"; exit 1; }
+          tar -tzf "$ROOTFS" | grep -Eq '(^|/)lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.clm_blob
+          git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-openwrt /tmp/ophub
+          mkdir -p /tmp/ophub/openwrt-armsr
+          cp "$ROOTFS" /tmp/ophub/openwrt-armsr/
+          cd /tmp/ophub
+          sudo ./remake -b s905d -k "$OPENWRT_KVER" -a false -s 384/2048
+          N1IMG="$(find /tmp/ophub/openwrt/out -type f -name '*s905d*.img.gz' -print -quit)"
+          test -n "$N1IMG" || { echo "::error::ophub remake completed without an N1 image"; exit 1; }
+          cp "$N1IMG" "$FIRMWARE/"
+          echo "N1_IMAGE=$(basename "$N1IMG")" >> "$GITHUB_ENV"
+          ls -lh "$FIRMWARE"
+
+      - name: Validate N1 boot partition
+        shell: bash
+        run: |
+          set -euo pipefail
+          N1IMG="$FIRMWARE/$N1_IMAGE"
+          test -s "$N1IMG"
+          gzip -t "$N1IMG"
+
+          # 只解压 FAT 启动分区，检查 N1 的启动配置和 DTB。
+          BOOT_IMG="$RUNNER_TEMP/n1-boot-validation.img"
+          set +e
+          gzip -dc "$N1IMG" | dd of="$BOOT_IMG" bs=1M skip=4 count=384 status=none
+          PIPE_STATUS=("${PIPESTATUS[@]}")
+          set -e
+          test "${PIPE_STATUS[1]}" -eq 0
+
+          LOOP="$(sudo losetup --find --show "$BOOT_IMG")"
+          BOOT_MNT="$(mktemp -d)"
+          cleanup() {
+            sudo umount "$BOOT_MNT" 2>/dev/null || true
+            sudo losetup -d "$LOOP" 2>/dev/null || true
+            rm -rf "$BOOT_MNT" "$BOOT_IMG"
+          }
+          trap cleanup EXIT
+
+          sudo mount -o ro "$LOOP" "$BOOT_MNT"
+          test -s "$BOOT_MNT/uEnv.txt"
+          grep -q 'meson-gxl-s905d-phicomm-n1.dtb' "$BOOT_MNT/uEnv.txt"
+          test -s "$BOOT_MNT/dtb/amlogic/meson-gxl-s905d-phicomm-n1.dtb"
+          test -s "$BOOT_MNT/zImage"
+          test -s "$BOOT_MNT/uInitrd"
+          echo "N1 boot partition validation passed."
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: N1-s905d-lite${{ env.FILE_DATE }}
+          path: ${{ env.FIRMWARE }}/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: ${{ success() }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: n1-lite${{ env.FILE_DATE }}
+          name: N1 Lite — ImmortalWrt 25.12${{ env.FILE_DATE }}
+          files: |
+            ${{ env.FIRMWARE }}/*s905d*.img.gz
+            ${{ env.FIRMWARE }}/*combined-efi*.img.gz
+          body: |
+            N1 Lite — Phicomm N1 / Amlogic S905D
+            - ImmortalWrt 25.12 / Linux 6.12
+            - mwan3 / PPPoE multi-dial / DDNS / UPnP
+            - Argon theme / Simplified Chinese
+            - Docker / Compose / LuCI Dockerman
+            - N1 BCM43455 SDIO WiFi
+            - Repacked with ophub N1 bootloader and matching kernel
+
+      - name: Upload diagnostic config on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: n1-lite-config-debug${{ env.FILE_DATE }}
+          path: |
+            openwrt/.config
+            openwrt/tmp/.config-package.in
+            openwrt/tmp/.packageinfo
+            openwrt/bin/targets/armsr/armv8/*.manifest
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+ || { echo "::error::N1 BCM43455 CLM link missing from rootfs"; exit 1; }
           git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-openwrt /tmp/ophub
           mkdir -p /tmp/ophub/openwrt-armsr
           cp "$ROOTFS" /tmp/ophub/openwrt-armsr/
