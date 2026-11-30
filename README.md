@@ -37,7 +37,7 @@
 ## 802.1X 与 MAC 注册
 
 - 两路上游分别使用对应无线 STA 的 EAP 身份、密码或证书。
-- 当前板载 BCM43455 NVRAM 预设本地管理 MAC `02:b7:bc:20:dd:b0`；使用 MAC 注册的企业网络时，先通过 `iw dev` 核对无线接口实际 MAC，再登记板载 WiFi 与 USB WiFi 的地址。
+- 当前板载 BCM43455 使用 ImmortalWrt 对 N1 采用的 Raspberry Pi 4 AP6255 校准参数，NVRAM 预设本地管理 MAC `02:b7:bc:20:dd:b0`；使用 MAC 注册的企业网络时，先通过 `iw dev` 核对无线接口实际 MAC，再登记板载 WiFi 与 USB WiFi 的地址。
 - 普通 STA + NAT 路由模式下，上游 AP 看到的是 N1 的无线 STA MAC；下游键盘和 MacBook 的 MAC 不会逐台透传到上游。下游设备通过 N1 的上游 IP 访问企业网络。
 - 如果企业要求每台下游设备分别进行 MAC 准入，需要企业网络明确支持相应的多客户端桥接/准入方案；普通 NAT 路由无法提供逐台 MAC 认证。
 - 公司服务器反向访问键盘时，可在 Office 区域配置限定源地址和端口的 DNAT 规则。需要先确认服务器网段、键盘服务端口和企业 WiFi 的客户端访问策略。第一版不预置 DMZ 或全端口映射。
