@@ -229,7 +229,10 @@ jobs:
           ROOTFS="$(find "$FIRMWARE" -maxdepth 1 -name '*generic-rootfs.tar.gz' -print -quit)"
           test -n "$ROOTFS" || { echo "::error::armsr rootfs archive not found"; exit 1; }
           tar -tzf "$ROOTFS" > "$RUNNER_TEMP/n1-rootfs-files.txt"
-          grep -Eq '(^|/)etc/uci-defaults/99-n1-custom
+          grep -Eq '(^|/)etc/uci-defaults/99-n1-custom$' "$RUNNER_TEMP/n1-rootfs-files.txt" || { echo "::error::N1 first-boot network script missing from rootfs"; exit 1; }
+          grep -Eq '(^|/)lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.txt$' "$RUNNER_TEMP/n1-rootfs-files.txt" || { echo "::error::N1 BCM43455 NVRAM missing from rootfs"; exit 1; }
+          grep -Eq '(^|/)lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.bin$' "$RUNNER_TEMP/n1-rootfs-files.txt" || { echo "::error::N1 BCM43455 firmware symlink missing from rootfs"; exit 1; }
+          grep -Eq '(^|/)lib/firmware/brcm/brcmfmac43455-sdio.phicomm,n1.clm_blob$' "$RUNNER_TEMP/n1-rootfs-files.txt" || { echo "::error::N1 BCM43455 CLM link missing from rootfs"; exit 1; }
           git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-openwrt /tmp/ophub
           mkdir -p /tmp/ophub/openwrt-armsr
           cp "$ROOTFS" /tmp/ophub/openwrt-armsr/
