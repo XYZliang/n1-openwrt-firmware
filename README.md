@@ -17,8 +17,9 @@
 | UPnP | miniupnpd（由 luci-app-upnp 依赖引入） |
 | 终端 | ttyd + LuCI |
 | 容器 | Docker Engine + Docker CLI + Compose + luci-app-dockerman |
-| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO |
+| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO；wpad-openssl 完整 EAP supplicant |
 | USB 存储 | USB Mass Storage / UAS / ext4 / exFAT / VFAT |
+| 802.1X | wpad-openssl、CA 证书、OpenSSL 工具、EAP 认证诊断 |
 
 ## 网络能力说明
 
@@ -26,6 +27,19 @@
 - syncdial 提供 PPPoE 多拨管理入口。
 - 多个 WiFi STA 接口可以作为独立 WAN 接入 mwan3，具体并发能力取决于无线芯片、驱动和射频配置。
 - mwan3 按连接分配流量。单条 TCP 连接通常使用其中一条 WAN 链路；跨链路带宽聚合需要 MPTCP、代理隧道或服务端配合。
+
+## 双上游网络隔离
+
+首次启动脚本预建两个三层 DHCP 接口和独立防火墙区域：
+
+- 办公网 STA 绑定 `wwan_office`，归属 `office` 区域。
+- Guest STA 绑定 `wwan_guest`，归属 `guest` 区域。
+- LAN 可以分别转发至 office 和 guest，出口由 mwan3 策略选择。
+- office 与 guest 之间配置双向显式 REJECT，两个区域均启用独立 NAT。
+- 两路 STA 必须作为独立三层接口使用，不加入同一个二层 bridge。
+- 上游 802.1X 应使用公司授权的 EAP 身份、密码或证书；按公司设备注册流程登记 N1 实际无线接口 MAC。
+
+标准 NAT 会将下游设备流量转换为 N1 上游接口地址，LAN 侧 MAC 与私有地址不会作为二层帧转发到上游。NAT 不提供隐藏路由器或规避企业 NAC 的保证；请确认公司网络允许该网关及下游设备共享接入。
 
 ## Docker 存储建议
 
