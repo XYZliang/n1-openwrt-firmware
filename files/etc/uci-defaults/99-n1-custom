@@ -6,7 +6,18 @@
 #   Guest：访客 WiFi STA，作为默认公网出口
 #   Office / Guest：独立防火墙区域，禁止彼此转发
 
-# ---------- LAN ----------
+# ---------- N1 有线 LAN ----------
+# armsr/armv8 是通用目标，N1 的板级脚本不会自动创建 LAN。
+# N1 唯一的有线网口为 eth0，桥接为 br-lan，保证首次启动可通过网线管理。
+uci -q set network.br_lan='device'
+uci -q set network.br_lan.name='br-lan'
+uci -q set network.br_lan.type='bridge'
+uci -q delete network.br_lan.ports 2>/dev/null || true
+uci -q add_list network.br_lan.ports='eth0'
+
+uci -q set network.lan='interface'
+uci -q set network.lan.device='br-lan'
+uci -q set network.lan.proto='static'
 uci -q set network.lan.ipaddr='192.168.99.1'
 uci -q set network.lan.netmask='255.255.255.0'
 
@@ -85,6 +96,11 @@ uci -q set firewall.block_guest_to_office.target='REJECT'
 # mwan3/PBR 需要策略路由和连接标记，关闭 flow offloading。
 uci -q set firewall.@defaults[0].flow_offloading='0'
 uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+
+# ---------- 首次启动配置校验 ----------
+[ "$(uci -q get network.lan.device)" = "br-lan" ] || { echo "N1 LAN device configuration failed" >&2; exit 1; }
+[ "$(uci -q get network.br_lan.type)" = "bridge" ] || { echo "N1 LAN bridge configuration failed" >&2; exit 1; }
+[ "$(uci -q get network.br_lan.ports)" = "eth0" ] || { echo "N1 Ethernet port configuration failed" >&2; exit 1; }
 
 uci -q commit network
 uci -q commit system
