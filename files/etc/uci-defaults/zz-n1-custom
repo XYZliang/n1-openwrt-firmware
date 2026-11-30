@@ -97,12 +97,28 @@ uci -q set firewall.block_guest_to_office.target='REJECT'
 uci -q set firewall.@defaults[0].flow_offloading='0'
 uci -q set firewall.@defaults[0].flow_offloading_hw='0'
 
+# ---------- LAN DHCPv4 ----------
+# odhcpd.defaults 会依据通用目标的 board.json 关闭 DHCP；N1 在此最后覆盖为服务端。
+uci -q set dhcp.lan='dhcp'
+uci -q set dhcp.lan.interface='lan'
+uci -q set dhcp.lan.start='100'
+uci -q set dhcp.lan.limit='150'
+uci -q set dhcp.lan.leasetime='12h'
+uci -q set dhcp.lan.ignore='0'
+uci -q set dhcp.lan.dhcpv4='server'
+uci -q set dhcp.lan.dhcpv6='disabled'
+uci -q set dhcp.lan.ra='disabled'
+uci -q set dhcp.lan.ndp='disabled'
+
 # ---------- 首次启动配置校验 ----------
 [ "$(uci -q get network.lan.device)" = "br-lan" ] || { echo "N1 LAN device configuration failed" >&2; exit 1; }
 [ "$(uci -q get network.br_lan.type)" = "bridge" ] || { echo "N1 LAN bridge configuration failed" >&2; exit 1; }
 [ "$(uci -q get network.br_lan.ports)" = "eth0" ] || { echo "N1 Ethernet port configuration failed" >&2; exit 1; }
+[ "$(uci -q get dhcp.lan.dhcpv4)" = "server" ] || { echo "N1 LAN DHCPv4 configuration failed" >&2; exit 1; }
+[ "$(uci -q get dhcp.lan.ignore)" = "0" ] || { echo "N1 dnsmasq DHCP configuration failed" >&2; exit 1; }
 
 uci -q commit network
+uci -q commit dhcp
 uci -q commit system
 uci -q commit firewall
 exit 0
