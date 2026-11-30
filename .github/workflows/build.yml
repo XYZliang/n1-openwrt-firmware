@@ -121,7 +121,7 @@ jobs:
           rm -rf tmp/info tmp/.packageinfo tmp/.config-package.in tmp/.config-target.in
           make defconfig
           echo "===== Selected N1 Lite packages ====="
-          grep -E '^CONFIG_PACKAGE_(luci-theme-argon|mwan3|luci-app-mwan3|luci-app-syncdial|luci-app-ddns|luci-app-upnp|luci-app-ttyd|dockerd|docker|docker-compose|luci-app-dockerman|kmod-brcmfmac|brcmfmac-firmware-43455-sdio|wpad-openssl)=' .config || true
+          grep -E '^CONFIG_PACKAGE_(luci-theme-argon|mwan3|luci-app-mwan3|luci-app-syncdial|luci-app-ddns|luci-app-upnp|luci-app-ttyd|dockerd|docker|docker-compose|luci-app-dockerman|kmod-brcmfmac|brcmfmac-firmware-43455-sdio|wpad-openssl|kmod-mt7921u|pbr|luci-app-pbr)=' .config || true
 
       - name: Validate selected packages
         shell: bash
@@ -137,7 +137,7 @@ jobs:
             dockerd docker docker-compose luci-app-dockerman \
             kmod-veth kmod-br-netfilter \
             kmod-brcmfmac kmod-brcmutil brcmfmac-firmware-43455-sdio \
-            wpad-openssl ca-certificates ca-bundle openssl-util tcpdump iperf3 usbutils luci-i18n-base-zh-cn; do
+            wpad-openssl kmod-mt7921u pbr luci-app-pbr luci-i18n-pbr-zh-cn ca-certificates ca-bundle openssl-util tcpdump iperf3 usbutils luci-i18n-base-zh-cn; do
             if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
               echo "::error::Required package not selected: ${pkg}"
               FAILED=1
@@ -211,7 +211,7 @@ jobs:
           for pkg in luci-theme-argon mwan3 luci-app-mwan3 luci-app-syncdial \
                      ddns-scripts luci-app-ddns luci-app-upnp luci-app-ttyd \
                      dockerd docker docker-compose luci-app-dockerman \
-                     kmod-brcmfmac brcmfmac-firmware-43455-sdio wpad-openssl tcpdump iperf3 usbutils; do
+                     kmod-brcmfmac brcmfmac-firmware-43455-sdio wpad-openssl kmod-mt7921u pbr luci-app-pbr tcpdump iperf3 usbutils; do
             grep -q "^$pkg " "$MANIFEST" || { echo "::error::Package missing from manifest: $pkg"; exit 1; }
           done
           echo "===== Firmware files ====="

@@ -1,11 +1,16 @@
 #!/bin/sh
 # 99-n1-custom：N1 首次启动默认配置。
+# 网络目标：
+#   LAN：本地键盘、MacBook 与其他终端
+#   Office：公司办公 WiFi STA
+#   Guest：访客 WiFi STA，作为默认公网出口
+#   Office / Guest：独立防火墙区域，禁止彼此转发
 
-# 管理地址
+# ---------- LAN ----------
 uci -q set network.lan.ipaddr='192.168.99.1'
 uci -q set network.lan.netmask='255.255.255.0'
 
-# 主机名 / 时区 / NTP
+# ---------- 主机名 / 时区 / NTP ----------
 uci -q set system.@system[0].hostname='N1'
 uci -q set system.@system[0].timezone='CST-8'
 uci -q set system.@system[0].zonename='Asia/Shanghai'
@@ -15,16 +20,20 @@ uci -q add_list system.ntp.server='ntp.tencent.com'
 uci -q add_list system.ntp.server='ntp.aliyun.com'
 uci -q add_list system.ntp.server='cn.ntp.org.cn'
 
-# 为两路 802.1X WiFi STA 预建独立三层 DHCP 接口。
-# 在 LuCI 中创建 STA 无线接口，并分别绑定到：
-#   办公网：wwan_office
-#   Guest：wwan_guest
+# ---------- 两路 WiFi STA 的三层接口 ----------
+# 在 LuCI 无线页面分别加入 Office / Guest WiFi，
+# 并将两个 STA 接口绑定到以下网络名称。
 uci -q set network.wwan_office='interface'
 uci -q set network.wwan_office.proto='dhcp'
+uci -q set network.wwan_office.metric='20'
+uci -q set network.wwan_office.ipv6='0'
+
 uci -q set network.wwan_guest='interface'
 uci -q set network.wwan_guest.proto='dhcp'
+uci -q set network.wwan_guest.metric='10'
+uci -q set network.wwan_guest.ipv6='0'
 
-# 创建独立防火墙区域。默认拒绝转发，禁止两路上游互通。
+# ---------- Office 防火墙区域 ----------
 uci -q set firewall.office='zone'
 uci -q set firewall.office.name='office'
 uci -q delete firewall.office.network 2>/dev/null || true
@@ -32,8 +41,10 @@ uci -q add_list firewall.office.network='wwan_office'
 uci -q set firewall.office.input='REJECT'
 uci -q set firewall.office.output='ACCEPT'
 uci -q set firewall.office.forward='REJECT'
-uci -q set firewall.office.masq='0'
+uci -q set firewall.office.masq='1'
+uci -q set firewall.office.mtu_fix='1'
 
+# ---------- Guest 防火墙区域 ----------
 uci -q set firewall.guest='zone'
 uci -q set firewall.guest.name='guest'
 uci -q delete firewall.guest.network 2>/dev/null || true
@@ -41,9 +52,22 @@ uci -q add_list firewall.guest.network='wwan_guest'
 uci -q set firewall.guest.input='REJECT'
 uci -q set firewall.guest.output='ACCEPT'
 uci -q set firewall.guest.forward='REJECT'
-uci -q set firewall.guest.masq='0'
+uci -q set firewall.guest.masq='1'
+uci -q set firewall.guest.mtu_fix='1'
 
-# 显式拒绝办公网与 Guest 之间的双向转发。
+# ---------- LAN 分别访问两个上游 ----------
+# 未匹配 Office 内网 CIDR 的流量默认使用 Guest（metric 10）。
+# 后续在 LuCI -> 网络 -> PBR 中添加公司网段到 wwan_office 的规则。
+uci -q set firewall.lan_to_office='forwarding'
+uci -q set firewall.lan_to_office.src='lan'
+uci -q set firewall.lan_to_office.dest='office'
+
+uci -q set firewall.lan_to_guest='forwarding'
+uci -q set firewall.lan_to_guest.src='lan'
+uci -q set firewall.lan_to_guest.dest='guest'
+
+# ---------- Office / Guest 双向隔离 ----------
+# 两个上游区域自身 forward=REJECT，并额外建立显式拒绝规则。
 uci -q set firewall.block_office_to_guest='rule'
 uci -q set firewall.block_office_to_guest.name='Block-Office-to-Guest'
 uci -q set firewall.block_office_to_guest.src='office'
@@ -58,7 +82,7 @@ uci -q set firewall.block_guest_to_office.dest='office'
 uci -q set firewall.block_guest_to_office.proto='all'
 uci -q set firewall.block_guest_to_office.target='REJECT'
 
-# mwan3 使用策略路由和连接标记，关闭 flow offloading。
+# mwan3/PBR 需要策略路由和连接标记，关闭 flow offloading。
 uci -q set firewall.@defaults[0].flow_offloading='0'
 uci -q set firewall.@defaults[0].flow_offloading_hw='0'
 

@@ -1,6 +1,6 @@
 # N1 Lite — ImmortalWrt for Phicomm N1
 
-基于 ImmortalWrt \`openwrt-25.12\` 构建的斐讯 N1（Amlogic S905D）精简固件。固件保留多 WAN、无线接入、基础网络服务和 Docker，并由 ophub 重打包 N1 启动镜像。
+基于 ImmortalWrt \`openwrt-25.12\` 构建的斐讯 N1（Amlogic S905D）精简固件。固件保留双 WiFi STA、独立 LAN、目的网段策略路由、基础网络服务和 Docker，并由 ophub 重打包 N1 启动镜像。
 
 ## 固件配置
 
@@ -12,42 +12,43 @@
 | 管理地址 | \`192.168.99.1\` |
 | Web 界面 | LuCI + Argon 主题 + 简体中文 |
 | 多 WAN | mwan3 + LuCI mwan3 |
+| 目的网段分流 | pbr + luci-app-pbr |
 | PPPoE 多拨 | luci-app-syncdial + macvlan |
 | DDNS | ddns-scripts + LuCI |
 | UPnP | miniupnpd（由 luci-app-upnp 依赖引入） |
 | 终端 | ttyd + LuCI |
 | 容器 | Docker Engine + Docker CLI + Compose + luci-app-dockerman |
-| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO；wpad-openssl 完整 EAP supplicant |
-| USB 存储 | USB Mass Storage / UAS / ext4 / exFAT / VFAT |
+| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO |
+| USB 无线 | MediaTek MT7921AU / kmod-mt7921u |
 | 802.1X | wpad-openssl、CA 证书、OpenSSL 工具、EAP 认证诊断 |
+| 网络诊断 | tcpdump、iperf3、usbutils |
 
-## 网络能力说明
+## 网络规划
 
-- mwan3 提供多 WAN 策略路由、按连接负载均衡和故障切换。
-- syncdial 提供 PPPoE 多拨管理入口。
-- 多个 WiFi STA 接口可以作为独立 WAN 接入 mwan3，具体并发能力取决于无线芯片、驱动和射频配置。
-- mwan3 按连接分配流量。单条 TCP 连接通常使用其中一条 WAN 链路；跨链路带宽聚合需要 MPTCP、代理隧道或服务端配合。
+- LAN：\`192.168.99.0/24\`，路由器地址 \`192.168.99.1\`。
+- Office STA：绑定网络接口 \`wwan_office\`，DHCP 默认路由 metric 20。
+- Guest STA：绑定网络接口 \`wwan_guest\`，DHCP 默认路由 metric 10，作为默认公网出口。
+- 两个上游分别使用独立防火墙区域和 NAT。
+- LAN 可以访问 Office 与 Guest；Office 与 Guest 之间双向禁止转发。
+- IPv6 上游暂时关闭，避免第一版遗漏 IPv6 策略；后续可在确认企业 IPv6 网段及防火墙规则后启用。
+- PBR 软件已集成，初始保持关闭。刷机后在 LuCI 的 PBR 页面填写公司实际 CIDR，并将这些目的网段指向 \`wwan_office\`。未匹配流量使用 Guest 默认路由。
+- PBR 开启严格策略执行，Office 接口不可用时，匹配的公司网段流量不会回落到 Guest。
 
-## 双上游网络隔离
+## 802.1X 与 MAC 注册
 
-首次启动脚本预建两个三层 DHCP 接口和独立防火墙区域：
+- 两路上游分别使用对应无线 STA 的 EAP 身份、密码或证书。
+- 使用 MAC 注册的企业网络，需要向网络管理员登记 N1 实际使用的两张上游无线网卡 MAC。
+- 普通 STA + NAT 路由模式下，上游 AP 看到的是 N1 的无线 STA MAC；下游键盘和 MacBook 的 MAC 不会逐台透传到上游。下游设备通过 N1 的上游 IP 访问企业网络。
+- 如果企业要求每台下游设备分别进行 MAC 准入，需要企业网络明确支持相应的多客户端桥接/准入方案；普通 NAT 路由无法提供逐台 MAC 认证。
+- 公司服务器反向访问键盘时，可在 Office 区域配置限定源地址和端口的 DNAT 规则。需要先确认服务器网段、键盘服务端口和企业 WiFi 的客户端访问策略。第一版不预置 DMZ 或全端口映射。
 
-- 办公网 STA 绑定 `wwan_office`，归属 `office` 区域。
-- Guest STA 绑定 `wwan_guest`，归属 `guest` 区域。
-- office 与 guest 之间配置双向显式 REJECT，两个区域均采用默认拒绝转发。
-- 基础配置不启用 LAN 到上游的转发和 NAT；网络所有者批准网关共享后，再启用对应的标准路由策略。
-- 两路 STA 必须作为独立三层接口使用，不加入同一个二层 bridge。
-- 上游 802.1X 应使用公司授权的 EAP 身份、密码或证书；按公司设备注册流程登记 N1 实际无线接口 MAC。
+## 无线并发说明
 
-标准 NAT 是经网络所有者批准后的常规网关功能。它不提供隐藏路由器或规避企业 NAC 的保证；请按公司流程申请网关共享权限。
+固件包含板载 BCM43455 与 MT7921AU USB 驱动，可用于两个独立 STA 上游。下游 AP 与 STA 是否能在同一物理射频上并发，取决于驱动的 interface combinations、固件能力及同射频信道约束。刷机后使用 \`iw list\` 检查 \`valid interface combinations\`，再验证双 STA + AP 并发。若两张无线网卡均专用于 STA，需要额外 AP 射频或使用有线 LAN 接入下游设备。
 
 ## Docker 存储建议
 
 N1 的 eMMC 容量有限，固件预留 2 GiB rootfs。建议连接 USB SSD，格式化为 ext4，并将 Docker 的 data-root 迁移到外置存储后再部署较大的镜像和容器。
-
-## 无线驱动说明
-
-固件集成 N1 板载 BCM43455 SDIO 驱动及固件。MT7921AU 等 USB WiFi 芯片驱动暂不纳入第一版，待基础固件完成启动、无线和 mwan3 验证后再单独加入，控制内核模块组合与排障范围。
 
 ## 编译方式
 
