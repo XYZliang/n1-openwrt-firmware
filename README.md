@@ -18,7 +18,7 @@
 | UPnP | miniupnpd（由 luci-app-upnp 依赖引入） |
 | 终端 | ttyd + LuCI |
 | 容器 | Docker Engine + Docker CLI + Compose + luci-app-dockerman |
-| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO |
+| N1 无线 | BCM43455 / AP6255 / brcmfmac SDIO，含专用固件、CLM 与 NVRAM |
 | USB 无线 | MediaTek MT7921AU / kmod-mt7921u |
 | 802.1X | wpad-openssl、CA 证书、OpenSSL 工具、EAP 认证诊断 |
 | 网络诊断 | tcpdump、iperf3、usbutils |
@@ -44,7 +44,7 @@
 
 ## 无线并发说明
 
-固件包含板载 BCM43455 与 MT7921AU USB 驱动，可用于两个独立 STA 上游。下游 AP 与 STA 是否能在同一物理射频上并发，取决于驱动的 interface combinations、固件能力及同射频信道约束。刷机后使用 `iw list` 检查 `valid interface combinations`，再验证双 STA + AP 并发。若两张无线网卡均专用于 STA，需要额外 AP 射频或使用有线 LAN 接入下游设备。
+固件包含板载 BCM43455 与 MT7921AU USB 驱动，可用于两个独立 STA 上游。N1 板载无线同时打包 CYW43455 固件、CLM 和 phicomm,n1 专用 NVRAM 文件。下游 AP 与 STA 是否能在同一物理射频上并发，取决于驱动的 interface combinations、固件能力及同射频信道约束。刷机后使用 `iw list` 检查 `valid interface combinations`，再验证双 STA + AP 并发。若两张无线网卡均专用于 STA，需要额外 AP 射频或使用有线 LAN 接入下游设备。
 
 ## Docker 存储建议
 
