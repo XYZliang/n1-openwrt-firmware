@@ -15,8 +15,8 @@ uci -q add_list system.ntp.server='ntp.tencent.com'
 uci -q add_list system.ntp.server='ntp.aliyun.com'
 uci -q add_list system.ntp.server='cn.ntp.org.cn'
 
-# 为两路 802.1X WiFi STA 预建独立三层接口。
-# 在 LuCI 中分别创建 STA 无线接口，并绑定到以下逻辑网络：
+# 为两路 802.1X WiFi STA 预建独立三层 DHCP 接口。
+# 在 LuCI 中创建 STA 无线接口，并分别绑定到：
 #   办公网：wwan_office
 #   Guest：wwan_guest
 uci -q set network.wwan_office='interface'
@@ -24,7 +24,7 @@ uci -q set network.wwan_office.proto='dhcp'
 uci -q set network.wwan_guest='interface'
 uci -q set network.wwan_guest.proto='dhcp'
 
-# 创建独立防火墙区域。两路上游各自 NAT，彼此之间无转发通道。
+# 创建独立防火墙区域。默认拒绝转发，禁止两路上游互通。
 uci -q set firewall.office='zone'
 uci -q set firewall.office.name='office'
 uci -q delete firewall.office.network 2>/dev/null || true
@@ -32,8 +32,7 @@ uci -q add_list firewall.office.network='wwan_office'
 uci -q set firewall.office.input='REJECT'
 uci -q set firewall.office.output='ACCEPT'
 uci -q set firewall.office.forward='REJECT'
-uci -q set firewall.office.masq='1'
-uci -q set firewall.office.mtu_fix='1'
+uci -q set firewall.office.masq='0'
 
 uci -q set firewall.guest='zone'
 uci -q set firewall.guest.name='guest'
@@ -42,16 +41,7 @@ uci -q add_list firewall.guest.network='wwan_guest'
 uci -q set firewall.guest.input='REJECT'
 uci -q set firewall.guest.output='ACCEPT'
 uci -q set firewall.guest.forward='REJECT'
-uci -q set firewall.guest.masq='1'
-uci -q set firewall.guest.mtu_fix='1'
-
-# 允许下游 LAN 分别访问办公网和 Guest；由 mwan3 选择出口。
-uci -q set firewall.lan_to_office='forwarding'
-uci -q set firewall.lan_to_office.src='lan'
-uci -q set firewall.lan_to_office.dest='office'
-uci -q set firewall.lan_to_guest='forwarding'
-uci -q set firewall.lan_to_guest.src='lan'
-uci -q set firewall.lan_to_guest.dest='guest'
+uci -q set firewall.guest.masq='0'
 
 # 显式拒绝办公网与 Guest 之间的双向转发。
 uci -q set firewall.block_office_to_guest='rule'
