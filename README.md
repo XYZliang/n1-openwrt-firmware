@@ -1,6 +1,6 @@
 # N1 Lite — ImmortalWrt for Phicomm N1
 
-基于 ImmortalWrt \`openwrt-25.12\` 构建的斐讯 N1（Amlogic S905D）精简固件。固件保留双 WiFi STA、独立 LAN、目的网段策略路由、基础网络服务和 Docker，并由 ophub 重打包 N1 启动镜像。
+基于 ImmortalWrt `openwrt-25.12` 构建的斐讯 N1（Amlogic S905D）精简固件。固件保留双 WiFi STA、独立 LAN、目的网段策略路由、基础网络服务和 Docker，并由 ophub 重打包 N1 启动镜像。
 
 ## 固件配置
 
@@ -8,8 +8,8 @@
 | --- | --- |
 | 平台 | Phicomm N1 / Amlogic S905D / aarch64 |
 | 系统 | ImmortalWrt 25.12，armsr/armv8 rootfs |
-| 启动镜像 | ophub \`remake -b s905d\` 重打包 |
-| 管理地址 | \`192.168.99.1\` |
+| 启动镜像 | ophub `remake -b s905d` 重打包 |
+| 管理地址 | `192.168.99.1` |
 | Web 界面 | LuCI + Argon 主题 + 简体中文 |
 | 多 WAN | mwan3 + LuCI mwan3 |
 | 目的网段分流 | pbr + luci-app-pbr |
@@ -25,13 +25,13 @@
 
 ## 网络规划
 
-- LAN：\`192.168.99.0/24\`，路由器地址 \`192.168.99.1\`。
-- Office STA：绑定网络接口 \`wwan_office\`，DHCP 默认路由 metric 20。
-- Guest STA：绑定网络接口 \`wwan_guest\`，DHCP 默认路由 metric 10，作为默认公网出口。
+- LAN：`192.168.99.0/24`，路由器地址 `192.168.99.1`。
+- Office STA：绑定网络接口 `wwan_office`，DHCP 默认路由 metric 20。
+- Guest STA：绑定网络接口 `wwan_guest`，DHCP 默认路由 metric 10，作为默认公网出口。
 - 两个上游分别使用独立防火墙区域和 NAT。
 - LAN 可以访问 Office 与 Guest；Office 与 Guest 之间双向禁止转发。
 - IPv6 上游暂时关闭，避免第一版遗漏 IPv6 策略；后续可在确认企业 IPv6 网段及防火墙规则后启用。
-- PBR 软件已集成，初始保持关闭。刷机后在 LuCI 的 PBR 页面填写公司实际 CIDR，并将这些目的网段指向 \`wwan_office\`。未匹配流量使用 Guest 默认路由。
+- PBR 软件已集成，初始保持关闭。刷机后在 LuCI 的 PBR 页面填写公司实际 CIDR，并将这些目的网段指向 `wwan_office`。未匹配流量使用 Guest 默认路由。
 - PBR 开启严格策略执行，Office 接口不可用时，匹配的公司网段流量不会回落到 Guest。
 
 ## 802.1X 与 MAC 注册
@@ -44,7 +44,7 @@
 
 ## 无线并发说明
 
-固件包含板载 BCM43455 与 MT7921AU USB 驱动，可用于两个独立 STA 上游。下游 AP 与 STA 是否能在同一物理射频上并发，取决于驱动的 interface combinations、固件能力及同射频信道约束。刷机后使用 \`iw list\` 检查 \`valid interface combinations\`，再验证双 STA + AP 并发。若两张无线网卡均专用于 STA，需要额外 AP 射频或使用有线 LAN 接入下游设备。
+固件包含板载 BCM43455 与 MT7921AU USB 驱动，可用于两个独立 STA 上游。下游 AP 与 STA 是否能在同一物理射频上并发，取决于驱动的 interface combinations、固件能力及同射频信道约束。刷机后使用 `iw list` 检查 `valid interface combinations`，再验证双 STA + AP 并发。若两张无线网卡均专用于 STA，需要额外 AP 射频或使用有线 LAN 接入下游设备。
 
 ## Docker 存储建议
 
@@ -52,14 +52,14 @@ N1 的 eMMC 容量有限，固件预留 2 GiB rootfs。建议连接 USB SSD，�
 
 ## 编译方式
 
-- 推送到 \`n1-lite\` 分支自动触发 GitHub Actions。
-- 也可以在 Actions 页面手动运行 \`Build N1 Lite\`。
+- 推送到 `n1-lite` 分支自动触发 GitHub Actions。
+- 也可以在 Actions 页面手动运行 `Build N1 Lite`。
 - 编译产物包含 N1 直刷镜像和 armsr 原始镜像。
 - 成功构建后自动上传 Artifact，并发布 GitHub Release。
 
 ## 刷机提示
 
-请确认设备已具备适配 N1 的第三方 U-Boot。优先使用 Actions / Release 中的 \`s905d\` 直刷镜像；刷写前核对镜像文件名、校验值和目标存储设备。首次启动后通过 LAN 访问 \`http://192.168.99.1\`。
+请确认设备已具备适配 N1 的第三方 U-Boot。优先使用 Actions / Release 中的 `s905d` 直刷镜像；刷写前核对镜像文件名、校验值和目标存储设备。首次启动后通过 LAN 访问 `http://192.168.99.1`。
 
 ## 免责声明
 
